@@ -116,6 +116,9 @@ section[id] { scroll-margin-top: 64px; }
 .rr-res { font-family: var(--font-display, sans-serif); font-size: 15px; letter-spacing: .3px; }
 .rr-b.W .rr-res { color: var(--blue, #49b2ff); }
 .rr-b.L .rr-res { color: var(--red, #ff5269); }
+.rr-b.x { opacity: .6; border-left-color: var(--muted, #a3b6df); }
+.rr-b.x .rr-res { color: var(--muted, #a3b6df); }
+.rr-res small { display: block; font-family: var(--font-body, sans-serif); font-size: 9px; letter-spacing: .03em; }
 .rr-who { min-width: 0; display: grid; }
 .rr-who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; }
 .rr-who small { color: var(--muted, #a3b6df); font-size: 12px; font-weight: 700; }

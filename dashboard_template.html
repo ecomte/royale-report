@@ -284,6 +284,10 @@ h3 { font-size: 18px; color: var(--ink); }
   background: rgba(5, 15, 45, .4); border-radius: 12px; padding: 8px 10px; border-left: 5px solid var(--blue);
 }
 .battle.L { border-left-color: var(--red); }
+.battle.x { opacity: .6; border-left-color: var(--muted); }
+.battle.x .badge { color: var(--muted); }
+.badge .nc { display: block; font-family: var(--font-body); font-size: 9px; font-weight: 800; letter-spacing: .04em; color: var(--muted); margin-top: 2px; }
+.cw-note { margin-top: 8px; }
 .badge { font-family: var(--font-display); font-size: 18px; text-align: center; line-height: 1; }
 .battle.W .badge { color: var(--blue); } .battle.L .badge { color: var(--red); } .battle.D .badge { color: var(--muted); }
 .badge small { display: block; font-family: var(--font-body); font-weight: 800; font-size: 12px; color: var(--ink); margin-top: 3px; }
@@ -325,6 +329,7 @@ footer { text-align: center; color: var(--muted); font-size: 12px; }
       <div class="trophy-now outline" id="trnow"></div>
     </div>
     <div class="kpis" id="kpis"></div>
+    <p class="note cw-note" id="cwnote" hidden></p>
     <nav class="jump" aria-label="Sections" id="tabs">
       <a href="#scout">Scouting report</a><a href="#suggest">Card suggestions</a><a href="#deck">Your deck</a><a href="#cards">Your cards</a>
       <a href="#enemy">Enemy cards</a><a href="#combos">Enemy combos</a>
@@ -449,7 +454,10 @@ footer { text-align: center; color: var(--muted); font-size: 12px; }
 
 <script>
 const DATA = /*__DATA__*/null;
-const B = DATA.battles;
+// Clan war battle losses come flagged x: 1. They're left out of B, so they never count against
+// any record or win rate, but ALL keeps them for scouting (enemy cards seen) and the battle log.
+const ALL = DATA.battles;
+const B = ALL.filter((b) => !b.x);
 const CARDS = DATA.cards;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -467,9 +475,9 @@ const L = B.filter((b) => b.res === "L").length;
 const BASE = W / Math.max(1, W + L);
 
 function tally(list) {
-  let w = 0, l = 0, net = 0;
-  for (const b of list) { if (b.res === "W") w++; else if (b.res === "L") l++; net += b.dtr; }
-  return { w, l, n: w + l, net, wr: (w + l) ? w / (w + l) : 0, extra: l - (w + l) * (1 - BASE) };
+  let w = 0, l = 0, net = 0, seen = 0;
+  for (const b of list) { seen++; if (b.x) continue; if (b.res === "W") w++; else if (b.res === "L") l++; net += b.dtr; }
+  return { w, l, n: w + l, seen, net, wr: (w + l) ? w / (w + l) : 0, extra: l - (w + l) * (1 - BASE) };
 }
 const key = (c) => state.merge ? base(c) : c;
 
@@ -592,7 +600,11 @@ function renderHeader() {
     kpi("Trophies", signed(t.net), `peak ${peak.toLocaleString()}`, t.net >= 0 ? "gold" : "loss") +
     kpi("Streak now", `${cur} ${curRes === "W" ? "W" : "L"}`, `best win streak ${best}`, curRes === "W" ? "win" : "loss") +
     kpi("3-crown wins", pct(three, wins.length) + "%", `${three} of ${wins.length} wins`, "gold");
-  $("foot").textContent = `Ladder battles only. Clan Wars boat battles and duels are left out. Built ${new Date(DATA.generated).toLocaleString()}.`;
+  const cw = ALL.length - B.length;
+  $("cwnote").hidden = false;
+  $("cwnote").textContent = "Clan war battle losses are not counted against your win/loss record" +
+    (cw ? ` (${cw} so far). They still show in the battle log and help scout enemy cards.` : ".");
+  $("foot").textContent = `Clan war battle losses aren't counted in any record or win rate. Clan Wars boat battles and duels are left out. Built ${new Date(DATA.generated).toLocaleString()}.`;
 }
 
 /* ---------- scouting report ---------- */
@@ -610,12 +622,12 @@ function groupBy(list, fn) {
 }
 // The scouting report's picks; the Card suggestions tab answers the same nemesis cards and combos.
 function scoutPicks() {
-  const cards = groupEnemyCards(B, true).filter((x) => x.t.n >= 6);
+  const cards = groupEnemyCards(ALL, true).filter((x) => x.t.n >= 6);
   const nems = [...cards].filter((x) => x.t.extra > 0).sort((a, b) => b.t.extra - a.t.extra).slice(0, 2);
   const favs = [...cards].sort((a, b) => b.t.wr - a.t.wr || b.t.n - a.t.n).slice(0, 2);
   // combos: two enemy cards in the same deck (evos merged), at least 6 games together
   const m = new Map();
-  for (const b of B) {
+  for (const b of ALL) {
     const cs = [...new Set(b.opp.map(base))].sort();
     for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) {
       const k = cs[i] + "\u0000" + cs[j]; if (!m.has(k)) m.set(k, []); m.get(k).push(b);
@@ -649,9 +661,12 @@ function renderTips() {
 // their opponents), so one strong player's deck doesn't make all eight of its cards look great.
 const POOL = DATA.pool || [];
 const OBS = [];   // one per deck per game: d = its cards, o = the other deck's cards, w = won, e = expected
-for (const p of POOL) for (const [my, opp, win] of p.games) {
+// A clan war loss (4th entry 1) only adds the enemy deck's side: their cards beat this deck,
+// but the player's own (throwaway) deck isn't marked down for it.
+for (const p of POOL) for (const [my, opp, win, cwLoss] of p.games) {
   const a = new Set(my), b = new Set(opp);
-  OBS.push({ d: a, o: b, w: win, e: p.wr, p: p.key }, { d: b, o: a, w: 1 - win, e: 1 - p.wr, p: p.key });
+  if (!cwLoss) OBS.push({ d: a, o: b, w: win, e: p.wr, p: p.key });
+  OBS.push({ d: b, o: a, w: 1 - win, e: 1 - p.wr, p: p.key });
 }
 // lift = wins above expected per game, shrunk toward 0 so a 3–0 card doesn't beat a 30–15 one.
 // mine = only this page's player's games (the winning/struggling lists); counters use everyone's.
@@ -683,7 +698,7 @@ function swapFor(card, deck, lift) {
 }
 const rec = (w, n) => `${w}–${n - w}`;
 function renderSuggest() {
-  const games = POOL.reduce((s, p) => s + p.games.length, 0);
+  const games = POOL.reduce((s, p) => s + p.games.length, 0);   // includes clan war losses (enemy side only)
   const names = POOL.map((p) => p.name);
   $("sugnote").textContent = `Built on limited datasets from ${names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0] || "your"} match history (${games} games) that will improve over time.`;
   const deck = mainDeck();
@@ -869,12 +884,12 @@ function renderMyCards() {
 function sorter(mode) {
   if (mode === "danger") return (a, b) => b.t.extra - a.t.extra || a.t.wr - b.t.wr;
   if (mode === "easy") return (a, b) => b.t.wr - a.t.wr || b.t.n - a.t.n;
-  return (a, b) => b.t.n - a.t.n || a.t.wr - b.t.wr;
+  return (a, b) => b.t.seen - a.t.seen || a.t.wr - b.t.wr;
 }
 function renderEnemy() {
-  const all = groupEnemyCards(B, state.merge).filter((x) => x.t.n >= state.emin).sort(sorter(state.esort));
+  const all = groupEnemyCards(ALL, state.merge).filter((x) => x.t.n >= state.emin).sort(sorter(state.esort));
   const shown = all.slice(0, state.eshow);
-  $("ecards").innerHTML = shown.length ? shown.map((x) => rowHTML({ name: x.c, sub: `in ${x.t.n} of your games`, t: x.t,
+  $("ecards").innerHTML = shown.length ? shown.map((x) => rowHTML({ name: x.c, sub: `in ${x.t.seen} of your games`, t: x.t,
     icon: cardTile(state.merge ? x.c : x.c, "sm"), filter: { type: "ecard", v: x.c, merge: state.merge } })).join("")
     : `<div class="empty">No enemy card shows up that often. Lower the minimum games.</div>`;
   $("emore").hidden = all.length <= state.eshow;
@@ -885,7 +900,7 @@ function renderEnemy() {
 /* ---------- enemy pairs ---------- */
 function renderPairs() {
   const m = new Map();
-  for (const b of B) {
+  for (const b of ALL) {
     const cs = [...new Set(b.opp.map(key))].sort();
     for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) {
       const k = cs[i] + "\u0000" + cs[j]; if (!m.has(k)) m.set(k, []); m.get(k).push(b);
@@ -893,7 +908,7 @@ function renderPairs() {
   }
   const all = [...m].map(([k, bs]) => ({ v: k.split("\u0000"), t: tally(bs) })).filter((x) => x.t.n >= state.pmin)
     .sort(sorter(state.psort)).slice(0, 10);
-  $("pairs").innerHTML = all.length ? all.map((x) => rowHTML({ name: x.v.join(" + "), sub: `together in ${x.t.n} games`, t: x.t,
+  $("pairs").innerHTML = all.length ? all.map((x) => rowHTML({ name: x.v.join(" + "), sub: `together in ${x.t.seen} games`, t: x.t,
     icon: `<span class="deck sm">${x.v.map((c) => cardTile(c, "sm")).join("")}</span>`,
     filter: { type: "pair", v: x.v, merge: state.merge } })).join("")
     : `<div class="empty">No pair shows up that often yet. Lower the minimum games.</div>`;
@@ -902,8 +917,8 @@ function renderPairs() {
 
 /* ---------- archetypes ---------- */
 function renderArchs() {
-  const all = groupBy(B, (b) => b.arch).sort((a, b) => a.t.wr - b.t.wr || b.t.n - a.t.n);
-  $("archs").innerHTML = all.map((x) => rowHTML({ name: x.k, sub: `${x.t.n} game${x.t.n === 1 ? "" : "s"}`, t: x.t,
+  const all = groupBy(ALL, (b) => b.arch).filter((x) => x.t.n).sort((a, b) => a.t.wr - b.t.wr || b.t.n - a.t.n);
+  $("archs").innerHTML = all.map((x) => rowHTML({ name: x.k, sub: `${x.t.seen} game${x.t.seen === 1 ? "" : "s"}`, t: x.t,
     filter: { type: "arch", v: x.k } })).join("");
   bindRows($("archs"));
 }
@@ -944,12 +959,12 @@ function renderLog() {
   const f = state.filter;
   $("chips").innerHTML = f ? `<span class="chip">${esc(filterLabel(f))}<button type="button" aria-label="Clear filter" id="clear">×</button></span>` : `<span class="note">Showing all battles. Tap any row above to filter.</span>`;
   if (f) $("clear").addEventListener("click", () => setFilter(null));
-  const list = B.filter((b) => matches(b, f)).reverse();
+  const list = ALL.filter((b) => matches(b, f)).reverse();
   const t = tally(list);
-  const head = f ? `<div class="note num">${list.length} battles · ${t.w}–${t.l} · ${pct(t.w, t.n)}% · ${signed(t.net)} trophies</div>` : "";
+  const head = f ? `<div class="note num">${t.n} battles${t.seen > t.n ? ` (+${t.seen - t.n} clan war not counted)` : ""} · ${t.w}–${t.l} · ${pct(t.w, t.n)}% · ${signed(t.net)} trophies</div>` : "";
   $("battles").innerHTML = head + list.slice(0, state.lshow).map((b) => {
     const when = new Date(b.t).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-    return `<div class="battle ${b.res}"><div class="badge">${b.res === "W" ? "WIN" : b.res === "L" ? "LOSS" : "DRAW"}<small class="num">${b.mc}–${b.oc}</small></div>` +
+    return `<div class="battle ${b.res}${b.x ? " x" : ""}"${b.x ? ' title="Clan war loss: not counted against your record"' : ""}><div class="badge">${b.res === "W" ? "WIN" : b.res === "L" ? "LOSS" : "DRAW"}<small class="num">${b.mc}–${b.oc}</small>${b.x ? '<span class="nc">NOT COUNTED</span>' : ""}</div>` +
       `<div class="who"><div class="n">${esc(b.oppName)} <span>${esc(b.arch)} · ${when}</span></div><div class="deck sm">${b.opp.map((c) => cardTile(c, "sm")).join("")}</div></div>` +
       `<div class="tr num ${b.dtr >= 0 ? "pos" : "neg"}">${signed(b.dtr)}<small>${(b.tr + b.dtr).toLocaleString()}</small></div></div>`;
   }).join("");

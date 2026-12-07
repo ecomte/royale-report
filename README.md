@@ -24,6 +24,8 @@ This repository is the GitHub version of the Royale Report. It began as scripts 
 
 Release notes for each version are on the [Releases page](https://github.com/ecomte/royale-report/releases). The version shown in each page's footer comes from `version` in `config.json`.
 
+Clan war battle losses (`riverRacePvP`) aren't counted against the win/loss record or any win rate, for either player (since RR-15, Dec 2026, because those attempts get filled with throwaway decks). Clan war wins still count. The losses are still saved in `battles.csv` and still used for opponent data: enemy cards, combos and deck types seen in the Scouting report, and the enemy deck's side of each game in the Card suggestions pool. On the page they show greyed out in the battle log as "Not counted", a note under the header stats says so, and the new-battles popup leaves them out of its W–L. STATS.md shows them as "Clan war battles (wins only)" and notes how many losses were left out; the `lifetime_*` columns in `battles.csv` don't change on them.
+
 Clan Wars boat battles and duels aren't counted in any stats or pages, for either player. Each page's footer says boat battles are left out and duels are tracked but not analyzed or shown yet. Duels are saved separately in the background (see Duels under How it's set up) for a future Duels tab.
 
 The Scouting report tab shows four tiles: your two nemesis cards (enemy cards that cost you the most losses compared with your usual win rate), the two toughest card combos (two enemy cards in the same deck, at least 6 games together, that cost you the most), the two cards you feast on (highest win rate), and the two easiest card combos. Cards need at least 6 games to count, and evolved and normal versions count as one card. Tap a card or combo to see those battles.
@@ -119,7 +121,7 @@ Locally the key is read from `CR_API_TOKEN` or `.tokens/cr_api_token` (git ignor
 | `data/<player>/` | `battles.csv` (every saved battle) and `STATS.md`. Written by the scripts, not by hand. |
 | `data/card_art.json` | Card image links from the official API, saved by each fetch build. |
 
-Clan Wars boat battles and duels are skipped for everyone (`EXCLUDED_TYPES` in `cr_collect.py`).
+Clan Wars boat battles and duels are skipped for everyone (`EXCLUDED_TYPES` in `cr_collect.py`). Clan war battles count only when won (`WINS_ONLY_TYPES` and `counts()` in `cr_collect.py`; `cr_dashboard.py` flags the rest with `"x": 1`).
 
 ## Troubleshooting
 
