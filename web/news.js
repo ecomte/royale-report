@@ -23,18 +23,22 @@
       .sort((a, b) => (a.t < b.t ? 1 : -1));   // newest first
   }
 
+  // Clan war losses (b.x) are listed but left out of the W–L tally.
   function summary(list) {
-    const w = list.filter((b) => b.res === "W").length;
-    const l = list.filter((b) => b.res === "L").length;
+    const w = list.filter((b) => b.res === "W" && !b.x).length;
+    const l = list.filter((b) => b.res === "L" && !b.x).length;
+    const nc = list.filter((b) => b.x).length;
     const tr = list.reduce((s, b) => s + (b.dtr || 0), 0);
-    return { w, l, tr, text: w + "–" + l + (tr ? " · " + signed(tr) + " trophies" : "") };
+    return { w, l, tr, text: w + "–" + l + (tr ? " · " + signed(tr) + " trophies" : "") +
+      (nc ? " · " + nc + " clan war loss" + (nc === 1 ? "" : "es") + " not counted" : "") };
   }
 
   function rows(list) {
     return '<ul class="rr-list">' + list.map((b) => {
       const res = b.res === "W" ? "Win" : b.res === "L" ? "Loss" : "Draw";
-      return '<li class="rr-b ' + b.res + '">' +
-        '<span class="rr-res">' + res + "</span>" +
+      return '<li class="rr-b ' + b.res + (b.x ? " x" : "") + '"' +
+        (b.x ? ' title="Clan war loss: not counted against your record"' : "") + ">" +
+        '<span class="rr-res">' + res + (b.x ? "<small>not counted</small>" : "") + "</span>" +
         '<span class="rr-who"><b>' + esc(b.oppName || "Opponent") + "</b>" +
         "<small>" + when(b.t) + "</small></span>" +
         '<span class="rr-score">' + (b.mc ?? "?") + "–" + (b.oc ?? "?") + "</span>" +

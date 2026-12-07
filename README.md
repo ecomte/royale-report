@@ -1,6 +1,6 @@
 # The Royale Report
 
-[![Release](https://img.shields.io/badge/release-v2.1.1-green)](https://github.com/ecomte/royale-report/releases)
+[![Release](https://img.shields.io/badge/release-v2.3.0-green)](https://github.com/ecomte/royale-report/releases)
 
 **Open it: [ecomte.github.io/royale-report](https://ecomte.github.io/royale-report/)**. One page each for **Alpha** (E, `/e/`) and **OmNs_OaTs** (Ryan, `/ryan/`), with a switch at the top to go between them.
 
@@ -21,8 +21,11 @@ This repository is the GitHub version of the Royale Report. It began as scripts 
 | 2.0.0 | A new Card suggestions tab after the Scouting report: it pools both players' battles to suggest counters to your toughest cards and combos (backed by Clash Royale Wiki counters in `counters.json`), the cards winning and struggling the most, and which card in your deck each could replace; real card art on every card tile, from the official API (`data/card_art.json`); the Scouting report shows 2 nemesis cards, 2 toughest combos, 2 cards you feast on and 2 easiest combos instead of deck types; the 3 AM Eastern build is started by the Cloudflare Worker's Cron Triggers, with GitHub's schedule as a 3:30 AM backup (RR-12). |
 | 2.1.0 | Card suggestions' Cards winning the most and Cards struggling the most lists now use only that player's own games (the counter tiles still pool everyone's), with notes saying so; the second list's header is back to "Cards struggling the most" (RR-14). |
 | 2.1.1 | "Updated" in the top bar, the header under the player name and the landing page now shows when battles were last refreshed (the same time as the refresh history, e.g. 3:00 AM after the daily build) instead of when the page was last built, so a release merged later in the day no longer looks like a refresh; that time is saved in `data/refreshed.json`; the new-battles popup and refresh history show just the battle time under the opponent's name, without the deck type (RR-13). |
+| 2.3.0 | Clan war battle losses no longer count against either player's win/loss record or any win rate (clan war wins still count). The losses are still saved and still used for scouting and the Card suggestions counters; the battle log shows them greyed out as "Not counted", and a note under the header stats, the page and site footers, STATS.md and the new-battles popup say so (RR-15). |
 
 Release notes for each version are on the [Releases page](https://github.com/ecomte/royale-report/releases). The version shown in each page's footer comes from `version` in `config.json`.
+
+Clan war battle losses (`riverRacePvP`) aren't counted against the win/loss record or any win rate, for either player (since RR-15, Dec 2026, because those attempts get filled with throwaway decks). Clan war wins still count. The losses are still saved in `battles.csv` and still used for opponent data: enemy cards, combos and deck types seen in the Scouting report, and the enemy deck's side of each game in the Card suggestions pool. On the page they show greyed out in the battle log as "Not counted", a note under the header stats says so, and the new-battles popup leaves them out of its W–L. STATS.md shows them as "Clan war battles (wins only)" and notes how many losses were left out; the `lifetime_*` columns in `battles.csv` don't change on them.
 
 Clan Wars boat battles and duels aren't counted in any stats or pages, for either player. Each page's footer says boat battles are left out and duels are tracked but not analyzed or shown yet. Duels are saved separately in the background (see Duels under How it's set up) for a future Duels tab.
 
@@ -119,7 +122,7 @@ Locally the key is read from `CR_API_TOKEN` or `.tokens/cr_api_token` (git ignor
 | `data/<player>/` | `battles.csv` (every saved battle) and `STATS.md`. Written by the scripts, not by hand. |
 | `data/card_art.json` | Card image links from the official API, saved by each fetch build. |
 
-Clan Wars boat battles and duels are skipped for everyone (`EXCLUDED_TYPES` in `cr_collect.py`).
+Clan Wars boat battles and duels are skipped for everyone (`EXCLUDED_TYPES` in `cr_collect.py`). Clan war battles count only when won (`WINS_ONLY_TYPES` and `counts()` in `cr_collect.py`; `cr_dashboard.py` flags the rest with `"x": 1`).
 
 ## Troubleshooting
 

@@ -55,7 +55,7 @@ LANDING = HERE / "landing_template.html"
 # Bottom of every player page (and the landing page): what isn't counted, version, copyright.
 FOOTER = """
 <footer class="rr-foot">
-  <p>This version doesn't include Clan Wars boat battles in any stats or the battle log. Clan Wars duels are being tracked for every player, but they aren't analyzed or shown here yet.</p>
+  <p>Clan war battle losses are not counted against the win/loss record or any win rate (clan war wins still count). This version doesn't include Clan Wars boat battles in any stats or the battle log. Clan Wars duels are being tracked for every player, but they aren't analyzed or shown here yet.</p>
   <p><a href="https://github.com/{repo}/releases">v{version}</a> · © 2026 E Comte · <a href="https://github.com/{repo}/blob/main/COPYRIGHT.md">Copyright</a></p>
   <p>Not affiliated with, endorsed, sponsored, or specifically approved by Supercell. <a href="https://supercell.com/en/fan-content-policy/">Fan Content Policy</a></p>
 </footer>
@@ -82,7 +82,8 @@ def landing(config, refreshed):
     players = load_players()
     cards = []
     for p in config["pages"]:
-        battles = load_battles(DATA_DIR / p["player"] / "battles.csv")
+        # Clan war losses ("x") don't count against the record.
+        battles = [b for b in load_battles(DATA_DIR / p["player"] / "battles.csv") if not b.get("x")]
         w = sum(b["res"] == "W" for b in battles)
         l = sum(b["res"] == "L" for b in battles)
         last = next((b for b in reversed(battles) if b["tr"] is not None), None)
