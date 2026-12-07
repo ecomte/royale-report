@@ -20,6 +20,7 @@ SETTINGS
   players.json          player name -> tag
   .tokens/cr_api_token  API token, shared by every player (or set CR_API_TOKEN)
   EXCLUDED_TYPES        battle types never saved or counted (below)
+  WINS_ONLY_TYPES       battle types saved, but counted in records only when won
 """
 
 import argparse
@@ -69,6 +70,17 @@ BATTLE_FIELDS = [
 # boatBattle = Clan Wars boat attacks and defenses.
 # riverRaceDuel / riverRaceDuelColosseum = Clan Wars best-of-3 duels.
 EXCLUDED_TYPES = {"boatBattle", "riverRaceDuel", "riverRaceDuelColosseum"}
+
+# Battle types that count toward W/L only when they're wins. A loss (or draw) is
+# still saved in battles.csv and still used for opponent/counter data, but never
+# counts against the player's record or win rates.
+# riverRacePvP = Clan Wars 1v1 battles (E fills these attempts with throwaway decks).
+WINS_ONLY_TYPES = {"riverRacePvP"}
+
+
+def counts(row):
+    """True if this battle counts toward the player's record and win rates."""
+    return row.get("battle_type") not in WINS_ONLY_TYPES or row.get("result") == "win"
 
 # Running lifetime record, recomputed every run.
 RECORD_FIELDS = [
@@ -255,10 +267,14 @@ def wl_ratio(w, l):
 
 
 def add_running_record(rows):
-    """Fill the lifetime_* columns on every row, oldest to newest."""
+    """Fill the lifetime_* columns on every row, oldest to newest.
+
+    A clan war loss (see WINS_ONLY_TYPES) leaves the running record unchanged."""
     w = l = d = 0
     for row in rows:
-        if row["result"] == "win":
+        if not counts(row):
+            pass
+        elif row["result"] == "win":
             w += 1
         elif row["result"] == "loss":
             l += 1
@@ -332,7 +348,7 @@ def mode_label(row):
     labels = {
         "PvP": "Ladder",
         "pathOfLegend": "Path of Legends",
-        "riverRacePvP": "Clan war: duels/battles",
+        "riverRacePvP": "Clan war battles (wins only)",
         "riverRaceDuel": "Clan war: duels",
         "riverRaceDuelColosseum": "Clan war: colosseum duels",
         "challenge": "Challenges",
@@ -353,7 +369,8 @@ def local_time(iso):
 
 
 def write_stats(path, rows, name, tag):
-    played = rows
+    played = [r for r in rows if counts(r)]
+    uncounted = len(rows) - len(played)
     w, l, d = tally(played)
     now = datetime.now(timezone.utc)
 
@@ -377,7 +394,9 @@ def write_stats(path, rows, name, tag):
         f"## Lifetime record: {record_str(w, l, d)}  ({win_pct(w, l)}% wins, {wl_ratio(w, l)} W/L)",
         "",
         f"- **Current streak:** {current_streak(played)}",
-        f"- **Battles tracked:** {len(played)}",
+        f"- **Battles tracked:** {len(played)}"
+        + (f" (plus {uncounted} clan war loss{'' if uncounted == 1 else 'es'} saved but not counted)"
+           if uncounted else ""),
     ]
     if played:
         lines.append(f"- **Tracking since:** {local_time(played[0]['battle_time_utc'])}")
@@ -426,8 +445,9 @@ def write_stats(path, rows, name, tag):
             lines.append("| _No deck has 3+ games yet._ | | | | |")
 
     lines += ["", "---", "",
-              "W/L = wins ÷ losses. Win % ignores draws. Clan Wars boat battles "
-              "and duels are skipped entirely.", ""]
+              "W/L = wins ÷ losses. Win % ignores draws. Clan war battle losses are not "
+              "counted against the win/loss record (clan war wins still count). Clan Wars "
+              "boat battles and duels are skipped entirely.", ""]
     path.write_text("\n".join(lines), encoding="utf-8")
 
 
@@ -476,7 +496,10 @@ def summary_line(res):
     if res["stats_only"]:
         what = "stats rebuilt"
     elif res["new"]:
-        what = f"{res['new']} new ({record_str(*tally(res['new_battles']))})"
+        new = res["new_battles"]
+        skipped = sum(not counts(r) for r in new)
+        what = (f"{res['new']} new ({record_str(*tally([r for r in new if counts(r)]))}"
+                + (f", {skipped} not counted" if skipped else "") + ")")
     else:
         what = "0 new"
     return (f"{res['name']:<8} {what:<16} {res['logged']:>4} logged   "

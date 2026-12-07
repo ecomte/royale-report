@@ -6,7 +6,9 @@ Build an interactive battle dashboard (one HTML page) for one player.
   python3 cr_dashboard.py ryan --name Ryan
 
 Reads data/<player>/battles.csv only (never changes it). Clan Wars boat
-battles and duels are skipped, same as the stats. The page itself is
+battles and duels are skipped, same as the stats. Clan war battle losses
+are flagged ("x": 1) so the page leaves them out of every record and win
+rate but still uses their opponent decks for scouting. The page itself is
 dashboard_template.html with the battles dropped in, so tweak the look
 there and re-run this script. Standard library only, no API calls.
 """
@@ -23,9 +25,12 @@ from pathlib import Path
 sys.dont_write_bytecode = True  # keep __pycache__ out of the folder
 
 try:
-    from cr_collect import EXCLUDED_TYPES
+    from cr_collect import EXCLUDED_TYPES, counts
 except ImportError:
     EXCLUDED_TYPES = {"boatBattle", "riverRaceDuel", "riverRaceDuelColosseum"}
+
+    def counts(row):
+        return row.get("battle_type") != "riverRacePvP" or row.get("result") == "win"
 
 HERE = Path(__file__).resolve().parent
 TEMPLATE = HERE / "dashboard_template.html"
@@ -141,7 +146,7 @@ def load_battles(path):
     out = []
     for r in rows:
         my, opp = r["my_deck"].split("|"), r["opp_deck"].split("|")
-        out.append({
+        b = {
             "t": r["battle_time_utc"],
             "mode": r["game_mode"] or r["battle_type"],
             "arena": r["arena"],
@@ -154,7 +159,10 @@ def load_battles(path):
             "oppTower": r["opp_tower_troop"],
             "myLeak": num(r["my_elixir_leaked"]), "oppLeak": num(r["opp_elixir_leaked"]),
             "arch": archetype(opp),
-        })
+        }
+        if not counts(r):
+            b["x"] = 1   # clan war loss: not counted in any record or win rate
+        out.append(b)
     return out
 
 
@@ -163,6 +171,8 @@ def load_pool(names):
 
     Returns [{"name", "wr", "games": [[my cards, enemy cards, 1 if won else 0]]}] with Evos
     merged and draws left out. A game between two tracked players is kept only once.
+    A clan war loss gets a 4th entry (1): only the enemy deck's side of it is used (their
+    cards beat this deck), and it's left out of the player's own win rate.
     """
     players = HERE / "players.json"
     tags = json.loads(players.read_text()) if players.exists() else {}
@@ -177,10 +187,15 @@ def load_pool(names):
             if b["res"] == "D" or key in seen:
                 continue
             seen.add(key)
-            games.append([sorted({base(c) for c in b["my"]}), sorted({base(c) for c in b["opp"]}),
-                          int(b["res"] == "W")])
+            game = [sorted({base(c) for c in b["my"]}), sorted({base(c) for c in b["opp"]}),
+                    int(b["res"] == "W")]
+            if b.get("x"):
+                game.append(1)
+            games.append(game)
+        counted = [g for g in games if len(g) == 3]
         if games:
-            pool.append({"key": player, "name": names.get(player, player.title()), "wr": sum(g[2] for g in games) / len(games),
+            pool.append({"key": player, "name": names.get(player, player.title()),
+                         "wr": sum(g[2] for g in counted) / len(counted) if counted else 0.5,
                          "games": games})
     return pool
 
@@ -240,8 +255,11 @@ def main():
     page = TEMPLATE.read_text(encoding="utf-8").replace("/*__DATA__*/null", blob)
     page = page.replace("__NAME__", html.escape(data["player"]["name"]), 1)
     out_path.write_text(page, encoding="utf-8")
-    w = sum(b["res"] == "W" for b in battles)
-    print(f"{data['player']['name']}: {len(battles)} battles ({w}W {len(battles) - w}L) -> {out_path}")
+    rec = [b for b in battles if not b.get("x")]
+    w = sum(b["res"] == "W" for b in rec)
+    l = sum(b["res"] == "L" for b in rec)
+    print(f"{data['player']['name']}: {len(rec)} battles ({w}W {l}L, {len(battles) - len(rec)} clan war losses "
+          f"not counted) -> {out_path}")
 
 
 if __name__ == "__main__":
