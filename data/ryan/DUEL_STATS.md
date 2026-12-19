@@ -2,8 +2,8 @@
 
 Clan Wars duels only (best of 3). These never count in STATS.md or the dashboard.
 
-**Duels:** 20-18 (52.6%) over 38 duels, Oct 22, 2026 2:08 PM to Dec 17, 2026 2:54 PM
-**Rounds:** 50-45 (52.6%)
+**Duels:** 21-18 (53.8%) over 39 duels, Oct 22, 2026 2:08 PM to Dec 18, 2026 6:13 PM
+**Rounds:** 52-46 (53.1%)
 **Sweeps:** won 2-0 0 times, lost 0-2 0 times
 **Last 10 duels:** 7-3 (70.0%)
 
@@ -11,6 +11,7 @@ Clan Wars duels only (best of 3). These never count in STATS.md or the dashboard
 
 | When | Result | Rounds | Opponent |
 |---|---|---|---|
+| Dec 18, 2026 6:13 PM | WIN | 2-1 | MHMAD |
 | Dec 17, 2026 2:54 PM | WIN | 2-0 | Cristian |
 | Dec 16, 2026 4:17 PM | LOSS | 0-2 | tiburón |
 | Dec 13, 2026 5:09 PM | WIN | 2-0 | PABLO |
@@ -20,14 +21,13 @@ Clan Wars duels only (best of 3). These never count in STATS.md or the dashboard
 | Dec 9, 2026 3:03 PM | WIN | 2-1 | name |
 | Dec 8, 2026 2:46 PM | LOSS | 0-2 | THEREAL ANDY!} |
 | Dec 6, 2026 12:37 PM | WIN | 2-0 | karim |
-| Dec 5, 2026 11:21 PM | WIN | 2-1 | vince |
 
 ## Your duel decks (by round)
 
 | Rounds | Record | Deck |
 |---|---|---|
-| 38 | 25-13 (65.8%) | Battle Ram (Evo), Cannon Cart, Flying Machine, Furnace (Evo), Knight (Evo), Lightning, Skeleton Army, Zap |
-| 25 | 11-14 (44.0%) | Arrows, Bats (Evo), Elixir Collector, Mini P.E.K.K.A, Monk, Skeletons (Evo), The Log, Three Musketeers |
+| 39 | 26-13 (66.7%) | Battle Ram (Evo), Cannon Cart, Flying Machine, Furnace (Evo), Knight (Evo), Lightning, Skeleton Army, Zap |
+| 26 | 11-15 (42.3%) | Arrows, Bats (Evo), Elixir Collector, Mini P.E.K.K.A, Monk, Skeletons (Evo), The Log, Three Musketeers |
 | 15 | 9-6 (60.0%) | Firecracker (Evo), Giant Snowball (Evo), Goblin Barrel, Mirror, Rocket, Spear Goblins, Tombstone, Valkyrie |
-| 10 | 4-6 (40.0%) | Firecracker (Evo), Giant Snowball (Evo), Goblin Barrel, Mirror, Rocket, Spear Goblins, Tombstone (Evo), Valkyrie |
+| 11 | 5-6 (45.5%) | Firecracker (Evo), Giant Snowball (Evo), Goblin Barrel, Mirror, Rocket, Spear Goblins, Tombstone (Evo), Valkyrie |
 | 7 | 1-6 (14.3%) | Barbarian Barrel (Evo), Bowler (Evo), Goblin Hut, Graveyard, Ice Wizard, Poison, Tornado, Witch (Evo) |
